@@ -244,7 +244,7 @@ class DocumentRetrievalPipeline(BaseFileIndexRetriever):
             },
             "num_retrieval": {
                 "name": "Number of document chunks to retrieve",
-                "value": 10,
+                "value": 5,
                 "component": "number",
             },
             "retrieval_mode": {

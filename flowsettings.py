@@ -402,3 +402,45 @@ KH_INDICES = [
     },
     *GRAPHRAG_INDICES,
 ]
+
+# ---------------------------------------------------------------------------
+# Closed-network deployment (custom_ext)
+#
+# Set USE_PGVECTOR=true to swap the built-in File Collection for the read-only
+# pgvector index. Upload UI and file selector disappear; queries go straight to
+# the external table. With PGVECTOR_DSN unset the retriever serves mock rows so
+# the screen can still be reviewed.
+# ---------------------------------------------------------------------------
+USE_PGVECTOR = config("USE_PGVECTOR", default=False, cast=bool)
+
+if USE_PGVECTOR:
+    KH_INDEX_TYPES = ["custom_ext.pgvector_index.PgVectorIndex"]
+    KH_INDICES = [
+        {
+            "name": "PgVector Collection",
+            "config": {},
+            "index_type": "custom_ext.pgvector_index.PgVectorIndex",
+        }
+    ]
+    KH_REASONINGS = ["custom_ext.reasoning.PgVectorQAPipeline"]
+
+    # Answers are written in Korean unless a user overrides it in Settings.
+    # Only the default is changed here; saved per-user settings still win.
+    SETTINGS_REASONING["lang"]["value"] = config("KH_DEFAULT_LANG", default="ko")
+
+# Internal LLM gateway (OpenAI Responses shape). Registered only when
+# configured, so the OpenAI setup keeps working outside the closed network.
+if config("INTERNAL_LLM_URL", default=""):
+    from custom_ext.internal_llm import default_internal_llm_spec
+
+    KH_LLMS["internal"] = {"spec": default_internal_llm_spec(), "default": True}
+
+# Internal bge-m3 embeddings (watsonx deployment). Must match the model that
+# populated the pgvector table.
+if config("INTERNAL_EMB_URL", default=""):
+    from custom_ext.internal_embeddings import default_internal_embeddings_spec
+
+    KH_EMBEDDINGS["internal"] = {
+        "spec": default_internal_embeddings_spec(),
+        "default": True,
+    }

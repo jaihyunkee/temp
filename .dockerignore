@@ -4,6 +4,11 @@
 __pycache__/
 ktem_app_data/
 env/
+# Never bake secrets into a layer. `COPY . /app` would capture this, and the
+# later `COPY .env.example /app/.env` only masks it - the key stays recoverable
+# from the earlier layer. Mount .env at runtime instead.
+.env
+vendor_wheels/
 .pre-commit-config.yaml
 .commitlintrc
 .gitignore
@@ -13,3 +18,6 @@ README.md
 *.sh
 
 !/launch.sh
+# `*.sh` only matches the context root (docker patterns don't cross `/`), so
+# this is belt-and-braces - but the closed stage's ENTRYPOINT depends on it.
+!custom_ext/run.sh

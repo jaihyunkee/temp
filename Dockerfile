@@ -112,6 +112,34 @@ RUN --mount=type=ssh  \
 
 ENTRYPOINT ["sh", "/app/launch.sh"]
 
+# Closed-network version: read-only pgvector index, no ingestion.
+#
+# Built on `lite` rather than `full` on purpose. The heavy extras in `full`
+# (torch, unstructured, libreoffice, tesseract) all exist to parse uploaded
+# documents, and this deployment never ingests anything - the pgvector table is
+# populated by a separate pipeline. Retrieval and answering need neither.
+FROM lite AS closed
+
+# The pgvector retriever's only extra dependency.
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv pip install --python .venv psycopg2-binary
+
+# `lite` copies .env.example in as .env. Blank it so that a forgotten runtime
+# mount shows up as run.sh's preflight warnings rather than as the app quietly
+# coming up on example values.
+RUN : > /app/.env
+
+ENV GRADIO_SERVER_NAME=0.0.0.0
+ENV GRADIO_SERVER_PORT=7860
+EXPOSE 7860
+
+# Conversations, user accounts and settings live here.
+VOLUME ["/app/ktem_app_data"]
+
+# Not launch.sh: it starts `ollama serve`, which has nothing to reach on a
+# closed network. run.sh execs the app in the foreground, so signals reach PID 1.
+ENTRYPOINT ["bash", "/app/custom_ext/run.sh"]
+
 # Ollama-bundled version
 FROM full AS ollama
 

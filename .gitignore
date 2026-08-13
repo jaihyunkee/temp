@@ -477,3 +477,6 @@ doc_env/
 # application data
 ktem_app_data/
 gradio_tmp/
+
+# Wheels staged for closed-network carry-in (binaries, not source)
+vendor_wheels/
