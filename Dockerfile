@@ -129,6 +129,25 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # coming up on example values.
 RUN : > /app/.env
 
+# Three libraries fetch data on first use rather than at install time, so
+# `uv sync` alone does not make the image self-contained. Both cache dirs
+# default to /tmp, which a container throws away on every restart.
+#
+#   tiktoken          cl100k BPE files - on the answer path, format_context.py:42
+#   nltk punkt_tab    pulled in by llama_index at import
+#   fast_langdetect   lid.176.bin (~126MB); detect() defaults to the *large*
+#                     model and only falls back on MemoryError, not on a
+#                     network error, so a closed network means a timeout on
+#                     every evidence render
+ENV TIKTOKEN_CACHE_DIR=/app/.cache/tiktoken
+ENV FTLANG_CACHE=/app/.cache/fasttext
+
+RUN mkdir -p "$TIKTOKEN_CACHE_DIR" "$FTLANG_CACHE" && \
+    /app/.venv/bin/python -c "import tiktoken; tiktoken.encoding_for_model('gpt-3.5-turbo').encode('warm')" && \
+    /app/.venv/bin/python -c "from llama_index.core.readers.base import BaseReader" && \
+    /app/.venv/bin/python -c "from fast_langdetect import detect; detect('warm the model cache')" && \
+    test -n "$(ls -A "$TIKTOKEN_CACHE_DIR")" && test -n "$(ls -A "$FTLANG_CACHE")"
+
 ENV GRADIO_SERVER_NAME=0.0.0.0
 ENV GRADIO_SERVER_PORT=7860
 EXPOSE 7860
